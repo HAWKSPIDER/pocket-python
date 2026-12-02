@@ -1,15 +1,10 @@
 // Service worker: makes the app (and the Python engine, after first use) work offline.
 const APP = "pocket-python-app-v1";
 const PY = "pocket-python-engine-v1"; // never deleted automatically: it is big
-const SHELL = [
-  "./", "index.html", "style.css", "app.js", "worker.js", "py/boot.py",
-  "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
-  "content/meta.js", "content/foundations.js", "content/stdlib.js", "content/data.js",
-  "content/viz.js", "content/office.js", "content/web.js", "content/infra.js", "content/choose.js",
-];
+const SHELL = ["./", "index.html", "style.css", "app.js", "lessons.js", "worker.js", "boot.py", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(APP).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {

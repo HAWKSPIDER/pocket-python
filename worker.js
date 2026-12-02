@@ -12,7 +12,7 @@ async function boot() {
     say("Loading Python engine…");
     importScripts(BASE + "pyodide.js");
     const p = await loadPyodide({ indexURL: BASE });
-    const bootSrc = await (await fetch("py/boot.py")).text();
+    const bootSrc = await (await fetch("boot.py")).text();
     p.runPython(bootSrc);
     py = p;
     postMessage({ type: "ready" });

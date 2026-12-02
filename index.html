@@ -7,8 +7,8 @@
 <meta name="description" content="Offline Python lab: lessons, a code editor and a notebook in your pocket.">
 <meta name="theme-color" content="#0f1420">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -32,15 +32,19 @@
 </div>
 <div id="toast"></div>
 
-<script src="content/meta.js"></script>
-<script src="content/foundations.js"></script>
-<script src="content/stdlib.js"></script>
-<script src="content/data.js"></script>
-<script src="content/viz.js"></script>
-<script src="content/office.js"></script>
-<script src="content/web.js"></script>
-<script src="content/infra.js"></script>
-<script src="content/choose.js"></script>
+<script src="lessons.js"></script>
 <script src="app.js"></script>
+<script>
+setTimeout(function () {
+  if (window.__pp) return;
+  var files = ["style.css","lessons.js","app.js","worker.js","boot.py","sw.js","manifest.webmanifest","icon-192.png","icon-512.png"];
+  var box = document.getElementById("main");
+  box.innerHTML = "<div class='note'><b>The app files did not load completely.</b><br>This is almost always an incomplete upload to GitHub: every file in the zip must sit in the SAME folder as index.html. Checking which files are reachable…<pre id='dg'></pre></div>";
+  var out = document.getElementById("dg"), lines = [];
+  files.forEach(function (f) {
+    fetch(f, { cache: "no-store" }).then(function (r) { lines.push((r.ok ? "OK      " : "MISSING ") + f + (r.ok ? "" : " (HTTP " + r.status + ")")); }, function (e) { lines.push("ERROR   " + f + " (" + e.message + ")"); }).then(function () { out.textContent = lines.sort().join("\n"); });
+  });
+}, 2500);
+</script>
 </body>
 </html>

@@ -187,6 +187,7 @@
   if (window.visualViewport) { visualViewport.addEventListener("resize", placeSym); visualViewport.addEventListener("scroll", placeSym); }
 
   /* ---------- Python engine (runs in a worker so the page never freezes) ---------- */
+  const HOSTING_HELP = "This app must be opened from its web address (https://…github.io/…), not from a downloaded file. Chrome blocks Python and the Install button for files opened from your device (file://).\n\nFix: put the folder on GitHub Pages (see README.md), then open that https link.";
   const Py = {
     w: null, ready: false, q: [], cur: null, id: 1, state: "idle", status: "", offlineWaiters: [],
     set(state, label) {
@@ -197,14 +198,20 @@
       if (this.onState) this.onState(state, label);
     },
     start() {
-      if (this.w) return;
+      if (this.w) return true;
       this.ready = false;
-      this.w = new Worker("worker.js");
+      try { this.w = new Worker("worker.js"); }
+      catch (e) {
+        this.w = null; this.set("bad", "Python can't start here");
+        this.lastError = "Chrome blocked the Python worker: " + e.message;
+        return false;
+      }
       this.w.onmessage = (e) => this.msg(e.data);
       this.w.onerror = () => this.fail("The Python engine could not start.");
       this.set("loading", "Loading Python…");
       this.w.postMessage({ type: "init" });
       try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+      return true;
     },
     msg(m) {
       if (m.type === "status") { this.set(this.cur ? "busy" : "loading", m.msg); }
@@ -226,7 +233,7 @@
       pending.forEach((p) => p.res({ items: [], fatal: true, error: "The Python engine could not be loaded.\n\nFirst time only: connect to the internet, press Run again, and the engine saves itself for offline use.\n\n(" + msg + ")" }));
       this.offlineWaiters.splice(0).forEach((f) => f(false));
     },
-    run(code) { return new Promise((res) => { this.start(); this.q.push({ id: this.id++, code, res }); this.pump(); }); },
+    run(code) { return new Promise((res) => { if (!this.start()) return res({ items: [], fatal: true, error: HOSTING_HELP + "\n\n(" + this.lastError + ")" }); this.q.push({ id: this.id++, code, res }); this.pump(); }); },
     pump() {
       if (this.cur || !this.q.length || !this.ready) return;
       this.cur = this.q.shift();
@@ -240,7 +247,7 @@
       pending.forEach((p) => p.res({ items: [], error: msg || "Stopped. (Variables from earlier cells were cleared.)" }));
     },
     restart() { this.stop("Restarted."); this.set("idle", "Python: restarted"); },
-    preload(pkgs) { return new Promise((res) => { this.start(); this.missed = []; this.offlineWaiters.push(res); const go = () => this.w.postMessage({ type: "preload", pkgs }); this.ready ? go() : setTimeout(go, 0); }); },
+    preload(pkgs) { return new Promise((res) => { if (!this.start()) return res(false); this.missed = []; this.offlineWaiters.push(res); const go = () => this.w.postMessage({ type: "preload", pkgs }); this.ready ? go() : setTimeout(go, 0); }); },
   };
   $("#engine").addEventListener("click", () => {
     if (Py.state === "busy" && Py.cur) { if (confirm("Stop the running code? Variables will be cleared.")) Py.stop(); }
@@ -391,6 +398,7 @@
   function homePage() {
     const p = el("div"), d = done(), total = LESSONS.length, n = Object.keys(d).filter((k) => byId[k]).length;
     const last = store.get("last", null), lastL = last && last.startsWith("#/l/") ? byId[last.slice(4)] : null;
+    if (!LESSONS.length) return el("div", "note", "No lessons were loaded: <b>lessons.js</b> is missing or incomplete. Re-upload it next to index.html.");
     const hero = el("div", "hero");
     hero.innerHTML = "<h1>Learn Python the way the docs write it</h1><p class='tag'>Plain-English first. Then the exact words of the documentation. Then run it yourself — fully offline.</p><div class='bar'><i style='width:" + Math.round((100 * n) / Math.max(total, 1)) + "%'></i></div><p class='mt'>" + n + " of " + total + " lessons completed</p>";
     const row = el("div", "cells-bar");
@@ -464,6 +472,24 @@
     upd.onclick = async () => { try { const r = await navigator.serviceWorker.getRegistration(); await r.update(); toast("Checked. Reload to use the newest version."); } catch (e) { toast("Offline or not installed"); } };
     const r = el("div", "cells-bar"); r.append(ex, im, rpy, upd, rst); c3.appendChild(r); p.appendChild(c3);
 
+    const cd = el("div", "card"); cd.style.padding = "16px";
+    cd.innerHTML = "<h2>Self-test: why isn't Python / Install working?</h2>" + md("Press the button and read each line. A ❌ tells you exactly what to fix.");
+    const dOut = el("pre", "out"); dOut.style.whiteSpace = "pre-wrap";
+    const dBtn = el("button", "btn run", "Run self-test");
+    dBtn.onclick = async () => {
+      const L = []; const add = (ok, t) => { L.push((ok ? "✅ " : "❌ ") + t); dOut.textContent = L.join("\n"); };
+      dOut.textContent = "Testing…";
+      add(location.protocol === "https:" || location.hostname === "localhost", "Address: " + location.origin + (location.protocol === "file:" ? "  ← opened from a file. Use your https://…github.io link." : ""));
+      add("serviceWorker" in navigator, "Service worker support (needed for offline + Install)");
+      try { const r = await navigator.serviceWorker.getRegistration(); add(!!(r && r.active), r && r.active ? "Offline helper is active" : "Offline helper not active yet: reload the page once while online"); } catch (e) { add(false, "Offline helper error: " + e.message); }
+      add(window.matchMedia("(display-mode: standalone)").matches, "Running as an installed app (❌ is fine if you're in a browser tab)");
+      try { new Worker("worker.js").terminate(); add(true, "Python worker can start"); } catch (e) { add(false, "Python worker blocked: " + e.message); }
+      try { const r = await fetch("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js", { method: "HEAD" }); add(r.ok, "Python engine download address reachable (HTTP " + r.status + ")"); }
+      catch (e) { add(false, "Cannot reach cdn.jsdelivr.net (no internet, ad-blocker, school/office firewall, or VPN): " + e.message); }
+      try { const c = await caches.keys(); let n = 0; for (const k of c) n += (await (await caches.open(k)).keys()).length; add(n > 40, "Saved files for offline: " + n + (n > 40 ? "" : " (Python engine not saved yet: run one Python cell while online)")); } catch (e) { add(false, "Cache storage error: " + e.message); }
+    };
+    cd.append(dBtn, dOut); p.appendChild(cd);
+
     const c4 = el("div", "card"); c4.style.padding = "16px";
     c4.innerHTML = "<h2>4 · What cannot run in a browser</h2>" + md("Browser Python is real CPython, so the whole standard library and many libraries (pandas, NumPy, Matplotlib, SQLAlchemy, Jinja2, openpyxl…) work. Things that need a real operating system or server — real network calls, controlling Chrome (Playwright/Selenium), running web servers (Streamlit/Dash), schedulers, Airflow/Prefect — are taught in **study mode**: you read and understand them, and run them on a computer later.");
     p.appendChild(c4);
@@ -504,7 +530,9 @@
     else if (h === "#/play") { page = playPage(); store.set("last", h); document.title = "Notebook · Pocket Python"; }
     else if (h === "#/settings") { page = settingsPage(); document.title = "Settings · Pocket Python"; }
     else { page = homePage(); document.title = "Pocket Python"; }
-    main.innerHTML = ""; main.appendChild(page);
+    main.innerHTML = "";
+    if (location.protocol === "file:") main.appendChild(el("div", "note", "⚠️ <b>You opened this from a file on your device.</b> Chrome blocks Python and the Install button this way. Put the folder on GitHub Pages and open the <b>https://…github.io/…</b> link instead (steps in README.md). Lessons can still be read here."));
+    main.appendChild(page);
     const y = store.get("scroll", {})[h] || 0;
     requestAnimationFrame(() => { window.scrollTo(0, y); routeKey = h; });
     buildNav();
