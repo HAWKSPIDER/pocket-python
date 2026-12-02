@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Pocket Python</title>
+<meta name="description" content="Offline Python lab: lessons, a code editor and a notebook in your pocket.">
+<meta name="theme-color" content="#0f1420">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <button id="menuBtn" class="ib" aria-label="Menu">☰</button>
+  <a href="#/" class="brand"><span class="logo">⟨/⟩</span> Pocket Python</a>
+  <span class="grow"></span>
+  <button id="engine" class="pill" title="Python engine status">Python: idle</button>
+  <button id="themeBtn" class="ib" aria-label="Theme">◐</button>
+</header>
+<div id="scrim"></div>
+<nav id="side" aria-label="Lessons">
+  <input id="search" type="search" placeholder="Search lessons, functions, errors…" autocomplete="off">
+  <div id="nav"></div>
+</nav>
+<main id="main"></main>
+
+<div id="symbar" aria-label="Code symbols">
+  <div class="row" id="symRow"></div>
+  <div class="row small" id="snipRow"></div>
+</div>
+<div id="toast"></div>
+
+<script src="content/meta.js"></script>
+<script src="content/foundations.js"></script>
+<script src="content/stdlib.js"></script>
+<script src="content/data.js"></script>
+<script src="content/viz.js"></script>
+<script src="content/office.js"></script>
+<script src="content/web.js"></script>
+<script src="content/infra.js"></script>
+<script src="content/choose.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
